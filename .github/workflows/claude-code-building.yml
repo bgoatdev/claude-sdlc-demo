@@ -1,0 +1,67 @@
+name: Claude Code Building
+
+on:
+  repository_dispatch:
+    types: [jira-code-building]
+  workflow_dispatch:
+    inputs:
+      key:
+        description: "Klucz work itemu (np. BSN-1)"
+        required: true
+      summary:
+        description: "Tytuł work itemu"
+        required: true
+      description:
+        description: "Opis work itemu"
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  code-building:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WI_KEY: ${{ github.event.client_payload.key || inputs.key }}
+      WI_SUMMARY: ${{ github.event.client_payload.summary || inputs.summary }}
+      WI_DESCRIPTION: ${{ github.event.client_payload.description || inputs.description }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Git identity
+        run: |
+          git config user.name "claude-code-building[bot]"
+          git config user.email "claude-code-building@users.noreply.github.com"
+
+      - name: Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Jesteś agentem kodującym. Realizujesz jeden work item z Jira.
+
+            Klucz work itemu: ${{ env.WI_KEY }}
+            Tytuł work itemu: ${{ env.WI_SUMMARY }}
+            Opis work itemu:
+            ${{ env.WI_DESCRIPTION }}
+
+            Kroki:
+            1. Przeczytaj plik CLAUDE.md i stosuj wszystkie jego zasady.
+            2. Utwórz gałąź od main według sekcji 7 CLAUDE.md.
+            3. Przygotuj plik [KLUCZ]/index.html według sekcji 2–6 CLAUDE.md i opisu work itemu.
+            4. Zrób commit z opisem „[KLUCZ] [tytuł work itemu]” i wypchnij gałąź poleceniem git push -u origin [nazwa gałęzi].
+            5. Utwórz pull request do main poleceniem gh pr create, z tytułem i opisem według sekcji 7 CLAUDE.md.
+            6. Na koniec wypisz adres utworzonego pull requesta.
+
+            Zasady:
+            - Nie zadawaj pytań. Jeśli opis jest niejednoznaczny, wybierz najprostszą interpretację zgodną z CLAUDE.md i opisz ją w opisie pull requesta w sekcji „Założenia”.
+            - Nie zmieniaj żadnych plików poza [KLUCZ]/index.html.
+          claude_args: '--allowedTools "Read,Write,Edit,Glob,Grep,Bash(git:*),Bash(gh pr create:*),Bash(mkdir:*),Bash(cp:*)"'
