@@ -29,7 +29,7 @@ jobs:
       WI_KEY: ${{ github.event.client_payload.key || inputs.key }}
       WI_SUMMARY: ${{ github.event.client_payload.summary || inputs.summary }}
       WI_DESCRIPTION: ${{ github.event.client_payload.description || inputs.description }}
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.GH_PAT_PR }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
