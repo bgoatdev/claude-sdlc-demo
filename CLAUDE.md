@@ -65,10 +65,10 @@ claude-sdlc-demo/
 - Elementy interaktywne (pola, przyciski, linki) są dostępne z klawiatury.
 - Linki e-mail mają postać mailto.
 
-## 7. Branch i pull request
+## 7. Branch, commit i pull request
 
 - Nazwa gałęzi: [KLUCZ]-[skrót tytułu work itemu], małe litery, słowa oddzielone myślnikami, bez polskich znaków.
-- Pull request zawiera klucz work itemu w tytule: „[KLUCZ] [tytuł work itemu]”.
+- Opis commita i tytuł pull requesta: „[KLUCZ] [tytuł work itemu]”. Tytuł work itemu przepisuje się dosłownie: bez zmiany wielkości liter, słów, interpunkcji i kolejności.
 - Pull request obejmuje tylko plik [KLUCZ]/index.html.
 - Opis pull requesta:
   - jedno zdanie, co zmieniono;
