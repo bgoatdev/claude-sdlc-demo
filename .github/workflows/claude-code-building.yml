@@ -42,11 +42,25 @@ jobs:
           git config user.name "claude-code-building[bot]"
           git config user.email "claude-code-building@users.noreply.github.com"
 
-      - name: Claude Code
-        uses: anthropics/claude-code-action@v1
+      - name: Pobranie dokumentu technicznego
         env:
           ATLASSIAN_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
           ATLASSIAN_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+        run: |
+          RESP=$(curl -sS -G -u "$ATLASSIAN_EMAIL:$ATLASSIAN_API_TOKEN" "https://one-atlas-rovo-testing.atlassian.net/wiki/api/v2/pages" --data-urlencode "space-id=71630852" --data-urlencode "title=$WI_KEY – Technical Design" --data-urlencode "body-format=storage" || echo '{}')
+          ID=$(echo "$RESP" | jq -r '.results[0].id // empty' 2>/dev/null || true)
+          if [ -n "$ID" ]; then
+            echo "$RESP" | jq -r '.results[0].body.storage.value' > tech-design.html
+            echo "https://one-atlas-rovo-testing.atlassian.net/wiki/spaces/BSN/pages/$ID" > tech-design-url.txt
+          else
+            echo "brak" > tech-design.html
+            echo "brak" > tech-design-url.txt
+          fi
+          printf 'tech-design.html\ntech-design-url.txt\n' >> .git/info/exclude
+          echo "Dokument techniczny: $(cat tech-design-url.txt)"
+
+      - name: Claude Code
+        uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -59,18 +73,14 @@ jobs:
 
             Kroki:
             1. Przeczytaj plik CLAUDE.md i stosuj wszystkie jego zasady.
-            2. Pobierz dokument techniczny z Confluence poleceniem:
-               curl -s -G -u "$ATLASSIAN_EMAIL:$ATLASSIAN_API_TOKEN" "https://one-atlas-rovo-testing.atlassian.net/wiki/api/v2/pages" --data-urlencode "space-id=71630852" --data-urlencode "title=$WI_KEY – Technical Design" --data-urlencode "body-format=storage"
-               Strona jest w polu results[0]: treść w body.storage.value, ID w id. Adres strony: https://one-atlas-rovo-testing.atlassian.net/wiki/spaces/BSN/pages/[ID].
-               Jeśli lista results jest pusta albo odpowiedź zawiera błąd, kontynuuj tylko na podstawie opisu work itemu i zapisz to w sekcji „Założenia” opisu pull requesta.
+            2. Przeczytaj plik tech-design.html (dokument techniczny z Confluence w formacie storage) i plik tech-design-url.txt (adres tej strony). Jeśli oba zawierają słowo „brak”, kontynuuj tylko na podstawie opisu work itemu i zapisz to w sekcji „Założenia” opisu pull requesta.
             3. Utwórz gałąź od main według sekcji 7 CLAUDE.md.
             4. Przygotuj plik [KLUCZ]/index.html według sekcji 2–6 CLAUDE.md, dokumentu technicznego (diagram, zmiany w kodzie, ryzyka) i opisu work itemu. Kryteria akceptacji z opisu work itemu są nadrzędne: jeśli dokument techniczny im przeczy, stosuj opis i zapisz rozbieżność w sekcji „Założenia”.
             5. Zrób commit z opisem „[KLUCZ] [tytuł work itemu]” i wypchnij gałąź poleceniem git push -u origin [nazwa gałęzi].
-            6. Utwórz pull request do main poleceniem gh pr create, z tytułem i opisem według sekcji 7 CLAUDE.md. Na końcu opisu dodaj linię „Dokument techniczny: [adres strony]” albo „Dokument techniczny: brak”.
+            6. Utwórz pull request do main poleceniem gh pr create, z tytułem i opisem według sekcji 7 CLAUDE.md. Na końcu opisu dodaj linię „Dokument techniczny: [treść pliku tech-design-url.txt]”.
             7. Na koniec wypisz adres utworzonego pull requesta.
 
             Zasady:
             - Nie zadawaj pytań. Jeśli opis jest niejednoznaczny, wybierz najprostszą interpretację zgodną z CLAUDE.md i dokumentem technicznym i opisz ją w opisie pull requesta w sekcji „Założenia”.
-            - Nie zmieniaj żadnych plików poza [KLUCZ]/index.html.
-            - Do Confluence wysyłaj wyłącznie zapytania odczytu (curl bez -X). Nigdy nie wypisuj wartości zmiennych z danymi logowania.
-          claude_args: '--allowedTools "Read,Write,Edit,Glob,Grep,Bash(git:*),Bash(gh pr create:*),Bash(mkdir:*),Bash(cp:*),Bash(curl:*),Bash(jq:*)"'
+            - Nie zmieniaj żadnych plików poza [KLUCZ]/index.html. Plików tech-design.html i tech-design-url.txt nie dodawaj do commita.
+          claude_args: '--allowedTools "Read,Write,Edit,Glob,Grep,Bash(git:*),Bash(gh pr create:*),Bash(mkdir:*),Bash(cp:*)"'
