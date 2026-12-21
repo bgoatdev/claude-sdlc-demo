@@ -1,0 +1,55 @@
+name: Claude Jira Task
+
+on:
+  repository_dispatch:
+    types: [jira-task]
+  workflow_dispatch:
+    inputs:
+      key:
+        description: "Klucz work itemu (np. BSN-2)"
+        required: true
+      task:
+        description: "Skill do wykonania"
+        required: true
+        type: choice
+        options:
+          - sdlc-2-dor-reviewer
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  jira-task:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WI_KEY: ${{ github.event.client_payload.key || inputs.key }}
+      WI_TASK: ${{ github.event.client_payload.task || inputs.task }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Claude Code
+        uses: anthropics/claude-code-action@v1
+        env:
+          ATLASSIAN_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
+          ATLASSIAN_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Klucz work itemu: ${{ env.WI_KEY }}
+            Przeczytaj plik .claude/skills/${{ env.WI_TASK }}/SKILL.md i wykonaj go dokładnie dla tego work itemu.
+            Klucz work itemu jest też w zmiennej środowiskowej WI_KEY, a dane logowania do API Atlassian w zmiennych ATLASSIAN_EMAIL i ATLASSIAN_API_TOKEN.
+          claude_args: '--allowedTools "Read,Write,Bash(curl:*),Bash(jq:*),Bash(cat:*)"'
+
+      - name: Odesłanie wyniku do Jiry
+        env:
+          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+          JIRA_WEBHOOK_TOKEN: ${{ secrets.JIRA_WEBHOOK_TOKEN }}
+        run: |
+          test -s wynik-komentarz.md
+          OCENA=""
+          if [ -f wynik-ocena.txt ]; then OCENA=$(tr -d '[:space:]' < wynik-ocena.txt); fi
+          PAYLOAD=$(jq -n --arg key "$WI_KEY" --rawfile comment wynik-komentarz.md --arg dor "$OCENA" '{issues: [$key], data: {comment: $comment, dor: $dor}}')
+          curl -sS -f -X POST "$JIRA_WEBHOOK_URL" -H "X-Automation-Webhook-Token: $JIRA_WEBHOOK_TOKEN" -H "Content-Type: application/json" --data "$PAYLOAD"
