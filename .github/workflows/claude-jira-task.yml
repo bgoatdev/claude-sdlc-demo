@@ -47,16 +47,22 @@ jobs:
 
       - name: Odesłanie wyniku do Jiry
         env:
-          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
-          JIRA_WEBHOOK_TOKEN: ${{ secrets.JIRA_WEBHOOK_TOKEN }}
+          JIRA_COMMENT_WEBHOOK_URL: ${{ secrets.JIRA_COMMENT_WEBHOOK_URL }}
+          JIRA_COMMENT_WEBHOOK_TOKEN: ${{ secrets.JIRA_COMMENT_WEBHOOK_TOKEN }}
+          JIRA_PAGE_WEBHOOK_URL: ${{ secrets.JIRA_PAGE_WEBHOOK_URL }}
+          JIRA_PAGE_WEBHOOK_TOKEN: ${{ secrets.JIRA_PAGE_WEBHOOK_TOKEN }}
         run: |
           if [ -s wynik-strona-tytul.txt ] && [ -s wynik-strona-tresc.md ]; then
             TITLE=$(head -n 1 wynik-strona-tytul.txt | tr -d '\r')
             PAYLOAD=$(jq -n --arg key "$WI_KEY" --arg title "$TITLE" --rawfile content wynik-strona-tresc.md '{issues: [$key], data: {title: $title, content: $content}}')
+            URL="$JIRA_PAGE_WEBHOOK_URL"
+            TOKEN="$JIRA_PAGE_WEBHOOK_TOKEN"
           else
             test -s wynik-komentarz.md
             OCENA=""
             if [ -f wynik-ocena.txt ]; then OCENA=$(tr -d '[:space:]' < wynik-ocena.txt); fi
             PAYLOAD=$(jq -n --arg key "$WI_KEY" --rawfile comment wynik-komentarz.md --arg dor "$OCENA" '{issues: [$key], data: {comment: $comment, dor: $dor}}')
+            URL="$JIRA_COMMENT_WEBHOOK_URL"
+            TOKEN="$JIRA_COMMENT_WEBHOOK_TOKEN"
           fi
-          curl -sS -f -X POST "$JIRA_WEBHOOK_URL" -H "X-Automation-Webhook-Token: $JIRA_WEBHOOK_TOKEN" -H "Content-Type: application/json" --data "$PAYLOAD"
+          curl -sS -f -X POST "$URL" -H "X-Automation-Webhook-Token: $TOKEN" -H "Content-Type: application/json" --data "$PAYLOAD"
