@@ -3,21 +3,9 @@ name: Claude Code Review
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
 
 jobs:
   claude-review:
-    # Optional: Filter by PR author
-    # if: |
-    #   github.event.pull_request.user.login == 'external-contributor' ||
-    #   github.event.pull_request.user.login == 'new-developer' ||
-    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
-
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -27,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
@@ -41,6 +29,22 @@ jobs:
           plugins: 'code-review@claude-code-plugins'
           prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
           claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.claude.com/docs/en/cli-reference for available options
 
+      - name: Odesłanie wyniku przeglądu do Jiry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          JIRA_COMMENT_WEBHOOK_URL: ${{ secrets.JIRA_COMMENT_WEBHOOK_URL }}
+          JIRA_COMMENT_WEBHOOK_TOKEN: ${{ secrets.JIRA_COMMENT_WEBHOOK_TOKEN }}
+        run: |
+          KEY=$(echo "$PR_TITLE" | grep -oE 'BSN-[0-9]+' | head -n 1 || true)
+          if [ -z "$KEY" ]; then echo "Brak klucza BSN w tytule PR – pomijam odesłanie."; exit 0; fi
+          BODY=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate --jq '[.[] | select(.user.login == "claude[bot]") | select(.body | test("Code review"))] | last | .body // empty')
+          if [ -z "$BODY" ]; then echo "Brak komentarza z przeglądem – pomijam odesłanie."; exit 0; fi
+          printf 'Claude Code – przegląd kodu PR #%s: %s\n\nWynik przeglądu kodu:\n\n%s\n' "$PR_NUMBER" "$PR_URL" "$BODY" > przeglad.md
+          PAYLOAD=$(jq -n --arg key "$KEY" --rawfile comment przeglad.md '{issues: [$key], data: {comment: $comment, dor: ""}}')
+          curl -sS -f -X POST "$JIRA_COMMENT_WEBHOOK_URL" -H "X-Automation-Webhook-Token: $JIRA_COMMENT_WEBHOOK_TOKEN" -H "Content-Type: application/json" --data "$PAYLOAD"
+          echo "Wynik przeglądu wysłany do $KEY."
