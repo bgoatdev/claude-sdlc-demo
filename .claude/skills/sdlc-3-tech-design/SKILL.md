@@ -25,6 +25,7 @@ Działasz bez człowieka: nie zadajesz pytań i niczego nie zapisujesz w Jirze a
 5. Zapisz plik wynik-strona-tytul.txt w katalogu głównym repozytorium z jedną linią: „[klucz work itemu] – Technical Design” (np. „BSN-2 – Technical Design”).
 6. Zapisz plik wynik-strona-tresc.md w katalogu głównym repozytorium z treścią dokumentu w Markdown:
    - bez tytułu na początku (tytuł jest w osobnym pliku); zacznij od nagłówka „## 1. Kontekst”;
+   - zaraz pod nagłówkiem „## 1. Kontekst”, po pustej linii, umieść jedną osobną linię z linkiem do work itemu, dokładnie w tej postaci (z prawdziwym kluczem w trzech miejscach): `BSN-2: [https://one-atlas-rovo-testing.atlassian.net/browse/BSN-2](https://one-atlas-rovo-testing.atlassian.net/browse/BSN-2)`. Tekst w nawiasach kwadratowych musi być identyczny z adresem w nawiasach okrągłych – dzięki temu Confluence tworzy kartę linku i powiązanie strony z work itemem w Jirze. Po tej linii pusta linia, a dalej reszta sekcji 1 (tytuł work itemu, cel, kogo dotyczy);
    - nagłówki sekcji poziomu 2 (##), bez głębszych poziomów;
    - diagram i drzewo plików w blokach kodu ```text, tabele w składni Markdown;
    - nie używaj w treści ciągów trzech znaków „=” pod rząd;
